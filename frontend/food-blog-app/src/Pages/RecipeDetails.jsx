@@ -24,9 +24,30 @@ const [selectedRating, setSelectedRating] = useState(5);
 const [editingCommentId, setEditingCommentId] = useState(null);
 const [editedComment, setEditedComment] = useState("");
 const [editedRating, setEditedRating] = useState(5);
-const currentUserId = JSON.parse(
-  atob(localStorage.getItem("token").split(".")[1])
-).id;
+const token = localStorage.getItem("token");
+
+let currentUserId = null;
+
+try {
+  if (token) {
+    const payload = token.split(".")[1];
+
+    if (payload) {
+      // JWT payloads use Base64URL, so normalize before decoding.
+      const normalizedPayload = payload
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const paddedPayload = normalizedPayload.padEnd(
+        Math.ceil(normalizedPayload.length / 4) * 4,
+        "="
+      );
+
+      currentUserId = JSON.parse(atob(paddedPayload)).id || null;
+    }
+  }
+} catch (error) {
+  console.error("Unable to decode user token:", error);
+}
 
   const [averageRating, setAverageRating] = useState(
     recipe?.ratings?.length
@@ -132,6 +153,11 @@ const handleDeleteComment = async (commentId) => {
   try {
     const token = localStorage.getItem("token");
 
+    if (!token) {
+      toast.error("Please login to delete a comment.");
+      return;
+    }
+
     const res = await axios.delete(
       `${API_URL}/recipe/${recipe._id}/comment/${commentId}`,
       {
@@ -166,6 +192,11 @@ const handleDeleteComment = async (commentId) => {
 const handleEditComment = async () => {
   try {
     const token = localStorage.getItem("token");
+
+    if (!token) {
+      toast.error("Please login to edit a comment.");
+      return;
+    }
 
     const res = await axios.put(
       `${API_URL}/recipe/${recipe._id}/comment/${editingCommentId}`,
