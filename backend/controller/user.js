@@ -3,56 +3,76 @@ const bcrypt = require("bcrypt")
 const jwt = require("jsonwebtoken")
 const Recipe = require("../models/recipe");
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const findUserByEmail = (email) =>
+    User.findOne({
+        email: { $regex: new RegExp(`^${escapeRegex(email)}$`, "i") }
+    });
+
 const userSignUp = async (req, res) => {
-    const { name, email, password } = req.body
+    try {
+        const { name, email, password } = req.body;
+        const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!name || !email || !password) {
-        return res.status(400).json({
-            message: "Name, email and password are required"
-        })
+        if (!name?.trim() || !normalizedEmail || !password) {
+            return res.status(400).json({
+                error: "Name, email and password are required"
+            });
+        }
+
+        let user = await findUserByEmail(normalizedEmail);
+
+        if (user) {
+            return res.status(400).json({
+                error: "Email is already exist"
+            });
+        }
+
+        const hashPwd = await bcrypt.hash(password, 10);
+
+        const newUser = await User.create({
+            name: name.trim(),
+            email: normalizedEmail,
+            password: hashPwd
+        });
+
+        let token = jwt.sign(
+            { email: newUser.email, id: newUser._id },
+            process.env.SECRET_KEY
+        );
+
+        return res.status(200).json({
+            token,
+            user: newUser
+        });
+    } catch (err) {
+        console.error("SIGNUP ERROR:", err);
+        return res.status(500).json({ error: "Server error. Please try again." });
     }
-
-    let user = await User.findOne({ email })
-
-    if (user) {
-        return res.status(400).json({
-            error: "Email is already exist"
-        })
-    }
-
-    const hashPwd = await bcrypt.hash(password, 10)
-
-    const newUser = await User.create({
-        name,
-        email,
-        password: hashPwd
-    })
-
-    let token = jwt.sign(
-        { email, id: newUser._id },
-        process.env.SECRET_KEY
-    )
-
-    return res.status(200).json({
-        token,
-        user: newUser
-    })
-}
+};
 
 const userLogin = async (req, res) => {
-    const { name, email, password } = req.body
-    if (!email || !password) {
-        return res.status(400).json({ message: "Email and password is required" })
+    try {
+        const { email, password } = req.body;
+        const normalizedEmail = email?.trim().toLowerCase();
+
+        if (!normalizedEmail || !password) {
+            return res.status(400).json({ error: "Email and password are required" });
+        }
+
+        let user = await findUserByEmail(normalizedEmail);
+        if (user && await bcrypt.compare(password, user.password)) {
+            let token = jwt.sign({ email: user.email, id: user._id }, process.env.SECRET_KEY);
+            return res.status(200).json({ token, user });
+        }
+
+        return res.status(400).json({ error: "Invalid email or password." });
+    } catch (err) {
+        console.error("LOGIN ERROR:", err);
+        return res.status(500).json({ error: "Server error. Please try again." });
     }
-    let user = await User.findOne({ email })
-    if (user && await bcrypt.compare(password, user.password)) {
-        let token = jwt.sign({ email, id: user._id }, process.env.SECRET_KEY)
-        return res.status(200).json({ token, user })
-    }
-    else {
-        return res.status(400).json({ error: "Invalid email or password." })
-    }
-}
+};
 
 
 const getUser = async (req, res) => {

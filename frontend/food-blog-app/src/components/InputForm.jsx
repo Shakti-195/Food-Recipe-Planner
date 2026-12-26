@@ -16,17 +16,18 @@ export default function Inputform({ setIsOpen, message }) {
   const [showPassword, setShowPassword] = useState(false);
   
 
-  const API_URL = "https://food-recipe-planner.onrender.com";
+  const API_URL = import.meta.env.VITE_API_URL || "https://food-recipe-planner.onrender.com";
 
   const handleOnSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
     const endpoint = isSignUp ? "signUp" : "login";
 
     try {
       const res = await axios.post(`${API_URL}/${endpoint}`, {
-  ...(isSignUp && { name }),
-  email,
+  ...(isSignUp && { name: name.trim() }),
+  email: email.trim().toLowerCase(),
   password,
 });
 localStorage.setItem("token", res.data.token);
@@ -44,7 +45,11 @@ if (redirectRecipe) {
   window.location.reload();
 }
     } catch (err) {
-      setError(err.response?.data?.error || "Something went wrong.");
+      setError(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          "Something went wrong."
+      );
     }
   };
 
