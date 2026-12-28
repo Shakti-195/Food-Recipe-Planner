@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://food-recipe-planner.vercel.app/sitemap.xml

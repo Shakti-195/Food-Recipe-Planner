@@ -1,3 +1,4 @@
+
 {
   "name": "food-blog-app",
   "private": true,
@@ -5,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "generate:sitemap": "node scripts/generate-sitemap.js",
+    "build": "npm run generate:sitemap && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
