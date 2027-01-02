@@ -58,7 +58,6 @@ const shoppingListService = {
 
         return response.data;
     },
-    
 
     // Clear purchased items
     clearPurchasedItems: async (listId) => {
@@ -67,16 +66,17 @@ const shoppingListService = {
         );
 
         return response.data;
+    },
+
+    // Generate ingredients from weekly meal plan
+    generateFromMealPlan: async (listId) => {
+        const response = await api.post(
+            `/shopping-list/${listId}/generate`
+        );
+
+        return response.data;
     }
+
 };
-
-// Generate grocery items from weekly meal plan recipes
-generateFromMealPlan: async (listId) => {
-    const response = await api.post(
-        `/shopping-list/${listId}/generate`
-    );
-
-    return response.data;
-},
 
 export default shoppingListService;
