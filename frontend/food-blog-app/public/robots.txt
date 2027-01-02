@@ -1,5 +1,4 @@
-
-User-agent: *
+﻿User-agent: *
 Allow: /
 
-Sitemap: https://food-recipe-planner.vercel.app/sitemap.xml
+Sitemap: https://recipeverse-kitchen.vercel.app/sitemap.xml

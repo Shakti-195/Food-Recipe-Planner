@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const SITE_URL = "https://food-recipe-planner.vercel.app";
+const SITE_URL = "https://recipeverse-kitchen.vercel.app";
 const API_URL = "https://food-recipe-planner.onrender.com/recipe";
 
 const OUTPUT_FILE = join(
