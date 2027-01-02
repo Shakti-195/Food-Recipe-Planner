@@ -1,3 +1,4 @@
+
 import React from 'react'
 import './App.css'
 import { createBrowserRouter, RouterProvider } from "react-router-dom"
@@ -11,6 +12,10 @@ import NotFound from './Pages/NotFound';
 import BackToTop from "./components/BackToTop";
 import Profile from "./Pages/Profile";
 import PublicProfile from "./Pages/PublicProfile";
+import ShoppingList from './Pages/ShoppingList';
+
+// New Feature
+import MealPlanner from './Pages/MealPlanner';
 
 const API_URL = "https://food-recipe-planner.onrender.com";
 
@@ -78,6 +83,7 @@ const getFavRecipes = async () => {
     return [];
   }
 };
+
 const getRecipe = async ({ params }) => {
   try {
     let recipe;
@@ -112,7 +118,8 @@ const getRecipe = async ({ params }) => {
     console.error("Recipe fetch failed:", err);
     return null;
   }
-}
+};
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -146,10 +153,20 @@ const router = createBrowserRouter([
         element: <RecipeDetails />,
         loader: getRecipe
       },
+
+      // Weekly Meal Planner
       {
-        path: "*",
-        element: <NotFound />
+        path: "/meal-planner",
+        element: <MealPlanner />
       },
+
+      // Smart Shopping List
+
+      {
+        path: "/shopping-list",
+        element: <ShoppingList />
+      },
+
       {
         path: "/profile",
         element: <Profile />
@@ -157,17 +174,20 @@ const router = createBrowserRouter([
       {
         path: "/profile/:id",
         element: <PublicProfile />
-}
+      },
+      {
+        path: "*",
+        element: <NotFound />
+      },
     ]
   }
-])
+]);
 
 export default function App() {
   return (
     <>
-      <RouterProvider router={router}></RouterProvider>
+      <RouterProvider router={router} />
       <BackToTop />
-      
     </>
-  )
+  );
 }

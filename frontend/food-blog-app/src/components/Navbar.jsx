@@ -121,6 +121,22 @@ const mobileLinkClass = ({ isActive }) =>
             </NavLink>
 
             <NavLink
+    to={!isLogin ? "/meal-planner" : "/"}
+    className={linkClass}
+    onClick={() => isLogin && setIsOpen(true)}
+>
+    Meal Planner
+</NavLink>
+
+<NavLink
+    to={!isLogin ? "/shopping-list" : "/"}
+    className={linkClass}
+    onClick={() => isLogin && setIsOpen(true)}
+>
+    🛒 Shopping List
+</NavLink>
+
+            <NavLink
               to={!isLogin ? "/myRecipe" : "/"}
               className={linkClass}
               onClick={() => isLogin && setIsOpen(true)}
@@ -290,6 +306,30 @@ const mobileLinkClass = ({ isActive }) =>
 >
   <FaHome className="w-5 h-5 flex-shrink-0 " />
   <span>Home</span>
+</NavLink>
+
+<NavLink
+    to={!isLogin ? "/meal-planner" : "/"}
+    className={mobileLinkClass}
+    onClick={() => {
+        setMobileMenu(false);
+        if (isLogin) setIsOpen(true);
+    }}
+>
+    <span className="text-xl">🍽️</span>
+    <span>Meal Planner</span>
+</NavLink>
+
+<NavLink
+    to={!isLogin ? "/shopping-list" : "/"}
+    className={mobileLinkClass}
+    onClick={() => {
+        setMobileMenu(false);
+        if (isLogin) setIsOpen(true);
+    }}
+>
+    <span className="text-xl">🛒</span>
+    <span>Shopping List</span>
 </NavLink>
 
   <NavLink

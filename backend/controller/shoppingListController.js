@@ -4,6 +4,9 @@ const mongoose = require("mongoose");
 const ShoppingList = require("../models/shoppingList");
 const Recipe = require("../models/recipe");
 
+const MealPlan = require("../models/mealPlan");
+const { parseIngredients } = require("../services/ingredientParser");
+
 const CATEGORIES = [
     "Vegetables",
     "Fruits",
@@ -496,6 +499,144 @@ const clearPurchasedItems = async (req, res) => {
     }
 };
 
+
+// POST: Generate shopping items from weekly meal plan recipes
+const generateFromMealPlan = async (req, res) => {
+    try {
+        const userId = getUserId(req);
+        const { listId } = req.params;
+
+        // Validate authenticated user
+        if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(401).json({
+                message: "Invalid user authentication."
+            });
+        }
+
+        // Validate shopping list ID
+        if (!mongoose.Types.ObjectId.isValid(listId)) {
+            return res.status(400).json({
+                message: "Invalid shopping list ID."
+            });
+        }
+
+        // Find the user's shopping list
+        const shoppingList = await ShoppingList.findOne({
+            _id: listId,
+            userId
+        });
+
+        if (!shoppingList) {
+            return res.status(404).json({
+                message: "Shopping list not found."
+            });
+        }
+
+        // Find the meal plan for the same week
+        const mealPlan = await MealPlan.findOne({
+            userId,
+            weekStart: shoppingList.weekStart
+        }).populate(
+            "meals.recipeId",
+            "title ingredients"
+        );
+
+        if (!mealPlan) {
+            return res.status(404).json({
+                message: "No meal plan found for this week."
+            });
+        }
+
+        let addedCount = 0;
+        let skippedDuplicates = 0;
+        let recipesProcessed = 0;
+
+        const processedRecipes = new Set();
+
+        // Extract ingredients from planned recipes
+        for (const meal of mealPlan.meals) {
+
+            const recipe = meal.recipeId;
+
+            // Ignore custom meals without a linked recipe
+            if (!recipe || !recipe.ingredients) {
+                continue;
+            }
+
+            recipesProcessed++;
+
+            const recipeId = recipe._id.toString();
+
+            // Track ingredients extracted from this recipe
+            const parsedItems = parseIngredients(
+                recipe.ingredients
+            );
+
+            for (const parsedItem of parsedItems) {
+
+                // Prevent duplicate generation for the same
+                // ingredient from the same recipe
+                const alreadyExists = shoppingList.items.some(
+                    (existingItem) =>
+                        existingItem.name.trim().toLowerCase() ===
+                            parsedItem.name.trim().toLowerCase() &&
+                        existingItem.sourceRecipeId?.toString() ===
+                            recipeId
+                );
+
+                if (alreadyExists) {
+                    skippedDuplicates++;
+                    continue;
+                }
+
+                shoppingList.items.push({
+                    name: parsedItem.name,
+                    quantity: parsedItem.quantity,
+                    category: parsedItem.category,
+                    sourceRecipeId: recipe._id
+                });
+
+                addedCount++;
+            }
+
+            processedRecipes.add(recipeId);
+        }
+
+        // Save only when new ingredients were added
+        if (addedCount > 0) {
+            await shoppingList.save();
+        }
+
+        // Return populated shopping list
+        const updatedList = await ShoppingList.findById(
+            shoppingList._id
+        ).populate(
+            "items.sourceRecipeId",
+            "title coverImage"
+        );
+
+        return res.status(200).json({
+            message: addedCount > 0
+                ? "Recipe ingredients added to shopping list successfully."
+                : "No new ingredients to add.",
+            summary: {
+                recipesProcessed: processedRecipes.size,
+                addedCount,
+                skippedDuplicates
+            },
+            shoppingList: updatedList
+        });
+
+    } catch (error) {
+        console.error("Generate shopping list error:", error);
+
+        return res.status(500).json({
+            message: "Unable to generate shopping list from recipes."
+        });
+    }
+};
+
+
 module.exports = {
     getWeeklyShoppingList,
     createWeeklyShoppingList,
@@ -503,5 +644,6 @@ module.exports = {
     updateShoppingItem,
     toggleShoppingItem,
     deleteShoppingItem,
-    clearPurchasedItems
+    clearPurchasedItems,
+    generateFromMealPlan
 };

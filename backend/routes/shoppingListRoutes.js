@@ -11,7 +11,8 @@ const {
     updateShoppingItem,
     toggleShoppingItem,
     deleteShoppingItem,
-    clearPurchasedItems
+    clearPurchasedItems,
+    generateFromMealPlan
 } = require("../controller/shoppingListController");
 
 // Get weekly shopping list
@@ -19,6 +20,9 @@ router.get("/", verifyToken, getWeeklyShoppingList);
 
 // Create weekly shopping list
 router.post("/", verifyToken, createWeeklyShoppingList);
+
+// Generate shopping items from weekly meal plan recipes
+router.post("/:listId/generate",verifyToken,generateFromMealPlan);
 
 // Add a shopping item
 router.post("/:listId/items", verifyToken, addShoppingItem);
