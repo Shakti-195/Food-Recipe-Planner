@@ -16,6 +16,7 @@ app.use(express.static("public"))
 
 app.use("/",require("./routes/user"))
 app.use("/recipe",require("./routes/recipe"))
+app.use("/meal-plan", require("./routes/mealPlanRoutes"))
 
 app.listen(PORT,()=>{
     console.log(`app is listening on port ${PORT}`)

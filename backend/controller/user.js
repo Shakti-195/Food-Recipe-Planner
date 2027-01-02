@@ -1,6 +1,7 @@
-const User = require("../models/user")
-const bcrypt = require("bcrypt")
-const jwt = require("jsonwebtoken")
+
+const User = require("../models/user");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 const Recipe = require("../models/recipe");
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -44,13 +45,22 @@ const userSignUp = async (req, res) => {
 
         return res.status(200).json({
             token,
-            user: newUser
+            user: {
+                id: newUser._id,
+                name: newUser.name,
+                email: newUser.email
+            }
         });
+
     } catch (err) {
         console.error("SIGNUP ERROR:", err);
-        return res.status(500).json({ error: "Server error. Please try again." });
+
+        return res.status(500).json({
+            error: "Server error. Please try again."
+        });
     }
 };
+
 
 const userLogin = async (req, res) => {
     try {
@@ -58,19 +68,40 @@ const userLogin = async (req, res) => {
         const normalizedEmail = email?.trim().toLowerCase();
 
         if (!normalizedEmail || !password) {
-            return res.status(400).json({ error: "Email and password are required" });
+            return res.status(400).json({
+                error: "Email and password are required"
+            });
         }
 
         let user = await findUserByEmail(normalizedEmail);
+
         if (user && await bcrypt.compare(password, user.password)) {
-            let token = jwt.sign({ email: user.email, id: user._id }, process.env.SECRET_KEY);
-            return res.status(200).json({ token, user });
+
+            let token = jwt.sign(
+                { email: user.email, id: user._id },
+                process.env.SECRET_KEY
+            );
+
+            return res.status(200).json({
+                token,
+                user: {
+                    id: user._id,
+                    name: user.name,
+                    email: user.email
+                }
+            });
         }
 
-        return res.status(400).json({ error: "Invalid email or password." });
+        return res.status(400).json({
+            error: "Invalid email or password."
+        });
+
     } catch (err) {
         console.error("LOGIN ERROR:", err);
-        return res.status(500).json({ error: "Server error. Please try again." });
+
+        return res.status(500).json({
+            error: "Server error. Please try again."
+        });
     }
 };
 
@@ -80,166 +111,196 @@ const getUser = async (req, res) => {
         const user = await User.findById(req.params.id);
 
         if (!user) {
-            return res.status(404).json({ message: "User not found" });
+            return res.status(404).json({
+                message: "User not found"
+            });
         }
 
         res.json({
-    name: user.name,
-    email: user.email
-});
+            name: user.name,
+            email: user.email
+        });
 
     } catch (err) {
         console.error(err);
+
         res.status(500).json({
             message: err.message
         });
     }
-}
+};
+
 
 const getPublicProfile = async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id).select("name createdAt");
+    try {
+        const user = await User.findById(req.params.id)
+            .select("name createdAt");
 
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found"
-      });
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        // Total recipes created by this user
+        const recipeCount = await Recipe.countDocuments({
+            createdBy: user._id
+        });
+
+        // Total ratings given by this user
+        const ratingCount = await Recipe.countDocuments({
+            "ratings.userId": user._id
+        });
+
+        return res.status(200).json({
+            user: {
+                id: user._id,
+                name: user.name,
+                createdAt: user.createdAt
+            },
+            stats: {
+                recipes: recipeCount,
+                ratings: ratingCount
+            }
+        });
+
+    } catch (err) {
+        console.error("PUBLIC PROFILE ERROR:", err);
+
+        return res.status(500).json({
+            message: err.message
+        });
     }
-
-    // Total recipes created by this user
-    const recipeCount = await Recipe.countDocuments({
-      createdBy: user._id
-    });
-
-    // Total ratings given by this user
-    const ratingCount = await Recipe.countDocuments({
-      "ratings.userId": user._id
-    });
-
-    return res.status(200).json({
-      user: {
-        id: user._id,
-        name: user.name,
-        createdAt: user.createdAt
-      },
-      stats: {
-        recipes: recipeCount,
-        ratings: ratingCount
-      }
-    });
-
-  } catch (err) {
-    console.error("PUBLIC PROFILE ERROR:", err);
-
-    return res.status(500).json({
-      message: err.message
-    });
-  }
 };
+
 
 const addFavourites = async (req, res) => {
-  try {
-    const { recipeId } = req.params;
+    try {
+        const { recipeId } = req.params;
 
-    const user = await User.findById(req.user.id);
+        const user = await User.findById(req.user.id);
 
-    const alreadyExists = user.favourites.some(
-  (id) => id.toString() === recipeId
-);
+        const alreadyExists = user.favourites.some(
+            (id) => id.toString() === recipeId
+        );
 
-if (!alreadyExists) {
-  user.favourites.push(recipeId);
-  await user.save();
-  console.log("User favourites:", user.favourites);
-}
+        if (!alreadyExists) {
+            user.favourites.push(recipeId);
+            await user.save();
 
-    res.status(200).json({
-      message: "Recipe added to favourites.",
-      favourites: user.favourites,
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+            console.log("User favourites:", user.favourites);
+        }
+
+        res.status(200).json({
+            message: "Recipe added to favourites.",
+            favourites: user.favourites,
+        });
+
+    } catch (err) {
+        res.status(500).json({
+            message: err.message
+        });
+    }
 };
+
 
 const removeFavourites = async (req, res) => {
-  try {
-    const { recipeId } = req.params;
+    try {
+        const { recipeId } = req.params;
 
-    const user = await User.findById(req.user.id);
+        const user = await User.findById(req.user.id);
 
-    user.favourites = user.favourites.filter(
-      (id) => id.toString() !== recipeId
-    );
+        user.favourites = user.favourites.filter(
+            (id) => id.toString() !== recipeId
+        );
 
-    await user.save();
-    console.log("Saved user after remove:", user);
+        await user.save();
 
-    res.status(200).json({
-      message: "Recipe removed from favourites.",
-      favourites: user.favourites,
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+        console.log("Saved user after remove:", user);
+
+        res.status(200).json({
+            message: "Recipe removed from favourites.",
+            favourites: user.favourites,
+        });
+
+    } catch (err) {
+        res.status(500).json({
+            message: err.message
+        });
+    }
 };
+
 
 const getFavourites = async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id).populate("favourites");
+    try {
+        const user = await User.findById(req.user.id)
+            .populate("favourites");
 
-    console.log("User ID:", req.user.id);
-    console.log("User Document:", user);
-    console.log("Favourites:", user.favourites);
+        console.log("User ID:", req.user.id);
+        console.log("User Document:", user);
+        console.log("Favourites:", user.favourites);
 
-    res.status(200).json(user.favourites);
-  } catch (err) {
-    console.error(err);
+        res.status(200).json(user.favourites);
 
-    res.status(500).json({
-      message: err.message,
-    });
-  }
+    } catch (err) {
+        console.error(err);
+
+        res.status(500).json({
+            message: err.message,
+        });
+    }
 };
+
 
 const updateProfile = async (req, res) => {
-  try {
-    const { name } = req.body;
+    try {
+        const { name } = req.body;
 
-    if (!name || !name.trim()) {
-      return res.status(400).json({
-        message: "Name is required",
-      });
+        if (!name || !name.trim()) {
+            return res.status(400).json({
+                message: "Name is required",
+            });
+        }
+
+        const user = await User.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found",
+            });
+        }
+
+        user.name = name.trim();
+
+        await user.save();
+
+        return res.status(200).json({
+            message: "Profile updated successfully",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                createdAt: user.createdAt,
+            }
+        });
+
+    } catch (err) {
+        console.error(err);
+
+        return res.status(500).json({
+            message: err.message,
+        });
     }
-
-    const user = await User.findById(req.user.id);
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
-
-    user.name = name.trim();
-
-    await user.save();
-
-    return res.status(200).json({
-      message: "Profile updated successfully",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        createdAt: user.createdAt,
-      },
-    });
-  } catch (err) {
-    console.error(err);
-
-    return res.status(500).json({
-      message: err.message,
-    });
-  }
 };
 
-module.exports = { userLogin, userSignUp, getUser,getPublicProfile, updateProfile,addFavourites, removeFavourites, getFavourites };
+
+module.exports = {
+    userLogin,
+    userSignUp,
+    getUser,
+    getPublicProfile,
+    updateProfile,
+    addFavourites,
+    removeFavourites,
+    getFavourites
+};
